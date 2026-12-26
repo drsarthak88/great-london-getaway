@@ -1,3 +1,4 @@
+import { isQualitySetting, type QualitySetting } from '../render/Quality';
 import type { KeyValueStore } from '../services/Storage';
 import { OUTFITS, outfitById, type OutfitSlot } from '../data/wardrobe';
 import { POWER_KINDS, type PowerKind } from '../powerups/PowerUps';
@@ -19,6 +20,8 @@ export interface Settings {
   colourBlind: boolean;
   /** Short buzzes on crashes and stumbles (phones that support it). */
   vibration: boolean;
+  /** Graphics quality; 'auto' picks one for the device. */
+  quality: QualitySetting;
 }
 
 export interface MissionState {
@@ -60,7 +63,7 @@ export function defaultProfile(): Profile {
     owned: [],
     equipped: { head: null, neck: null, body: null },
     upgrades: {},
-    settings: { music: 0.7, sfx: 0.8, reducedMotion: reduce, colourBlind: false, vibration: true },
+    settings: { music: 0.7, sfx: 0.8, reducedMotion: reduce, colourBlind: false, vibration: true, quality: 'auto' },
     missions: { setIndex: 0, totals: {}, done: [] },
     introSeen: false,
     totals: { runs: 0, distance: 0, coins: 0 },
@@ -107,6 +110,7 @@ export function migrate(raw: unknown): Profile {
       reducedMotion: bool(s.reducedMotion, p.settings.reducedMotion),
       colourBlind: bool(s.colourBlind, false),
       vibration: bool(s.vibration, true),
+      quality: isQualitySetting(s.quality) ? s.quality : 'auto',
     };
   }
   if (r.missions && typeof r.missions === 'object') {

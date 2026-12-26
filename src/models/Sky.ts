@@ -1,20 +1,31 @@
 import * as THREE from 'three';
 import type { BackdropId } from '../data/zones';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { GLOW_DIRECTION } from '../render/Atmosphere';
+
+const WHITE = new THREE.Color(1, 1, 1);
 
 /** Merge meshes (all children of `g`) into one geometry with baked vertex colours. */
-function mergeColoured(g: THREE.Group): THREE.BufferGeometry {
+function mergeColoured(g: THREE.Group, shade = false): THREE.BufferGeometry {
   g.updateMatrixWorld(true);
   const geos: THREE.BufferGeometry[] = [];
   g.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld);
-    for (const k of Object.keys(geo.attributes)) if (k !== 'position') geo.deleteAttribute(k);
-    const col = (m.material as THREE.MeshBasicMaterial).color;
+    for (const k of Object.keys(geo.attributes)) if (k !== 'position' && !(shade && k === 'normal')) geo.deleteAttribute(k);
+    const col = (m.material as THREE.MeshBasicMaterial).color ?? WHITE;
     const n = geo.attributes.position.count;
     const arr = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) arr.set([col.r, col.g, col.b], i * 3);
+    const nrm = shade ? geo.attributes.normal : null;
+    for (let i = 0; i < n; i++) {
+      // Clouds: sunlit, slightly glowing tops; soft lilac-blue undersides.
+      const k = nrm ? nrm.getY(i) : 0;
+      const lit = nrm ? 0.86 + 0.3 * Math.max(0, k) + 0.06 * nrm.getX(i) : 1;
+      const cool = nrm ? Math.max(0, -k) * 0.08 : 0;
+      arr.set([col.r * lit - cool, col.g * lit - cool * 0.6, col.b * lit], i * 3);
+    }
+    if (nrm) geo.deleteAttribute('normal');
     geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     geos.push(geo);
   });
@@ -31,33 +42,50 @@ export class Sky {
   private readonly uniforms = {
     top: { value: new THREE.Color(0x3fb6ff) },
     bottom: { value: new THREE.Color(0xfff0b8) },
+    uGlow: { value: GLOW_DIRECTION.clone() },
+    /** 0..1: how much of the sun shows (less in fog and rain). */
+    uSun: { value: 1 },
   };
   /** All the clouds merged into one mesh, slowly turning round the sky. */
   private readonly cloudLayer: THREE.Mesh;
   private readonly rainbow: THREE.Group;
   private readonly rainbowMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, fog: false, depthWrite: false });
   private readonly backdrops = new Map<BackdropId, THREE.Group>();
-  private readonly backdropMat: THREE.MeshBasicMaterial;
+  private readonly backdropMat: THREE.ShaderMaterial;
   private time = 0;
 
   constructor(scene: THREE.Scene) {
     const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(320, 24, 12),
+      new THREE.SphereGeometry(300, 32, 16),
       new THREE.ShaderMaterial({
         uniforms: this.uniforms,
         vertexShader: /* glsl */ `
-          varying float vH;
+          varying vec3 vDir;
           void main() {
-            vH = normalize(position).y;
+            vDir = normalize(position);
             gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           }`,
         fragmentShader: /* glsl */ `
           uniform vec3 top;
           uniform vec3 bottom;
-          varying float vH;
+          uniform vec3 uGlow;
+          uniform float uSun;
+          varying vec3 vDir;
           void main() {
-            float t = smoothstep(-0.05, 0.55, vH);
-            gl_FragColor = vec4(mix(bottom, top, t), 1.0);
+            float h = vDir.y;
+            // Deeper blue overhead, a bright hazy band at the horizon.
+            float t = smoothstep(-0.05, 0.55, h);
+            vec3 c = mix(bottom, top, pow(t, 0.8));
+            c = mix(c, top * 0.82, smoothstep(0.5, 1.0, h) * 0.6);
+            float haze = exp(-abs(h) * 9.0);
+            c = mix(c, bottom * 1.08, haze * 0.5);
+            // Sun: a glowing disc (bright enough to bloom), a halo and a wide warm glare.
+            float s = max(dot(vDir, uGlow), 0.0);
+            vec3 sunCol = vec3(1.0, 0.9, 0.7);
+            c += sunCol * (smoothstep(0.9985, 0.9993, s) * 6.0 + pow(s, 80.0) * 0.9 + pow(s, 8.0) * 0.22) * uSun;
+            // Tiny dither so the gradient never bands.
+            c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+            gl_FragColor = vec4(c, 1.0);
             #include <colorspace_fragment>
           }`,
         side: THREE.BackSide,
@@ -87,7 +115,7 @@ export class Sky {
       c.position.set(Math.sin(a) * 210, 55 + (i % 4) * 16, -Math.cos(a) * 210);
       cloudGroup.add(c);
     }
-    this.cloudLayer = new THREE.Mesh(mergeColoured(cloudGroup), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+    this.cloudLayer = new THREE.Mesh(mergeColoured(cloudGroup, true), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
     this.root.add(this.cloudLayer);
 
     // Rainbow arc (shown after a drizzle shower).
@@ -101,7 +129,40 @@ export class Sky {
     this.root.add(this.rainbow);
 
     // Skyline silhouettes, tinted toward the horizon colour.
-    this.backdropMat = new THREE.MeshBasicMaterial({ color: 0xbfd9f2, fog: false });
+    // Skyline silhouettes are painted with the sky's own gradient, a shade deeper, so
+    // they sit back in the haze (aerial perspective) instead of popping out.
+    this.backdropMat = new THREE.ShaderMaterial({
+      uniforms: this.uniforms,
+      fog: false,
+      vertexShader: /* glsl */ `
+        varying float vH;
+        varying vec3 vDir;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vH = (wp.y - 0.0) / max(1.0, length(wp.xz - cameraPosition.xz));
+          vDir = normalize(wp.xyz - vec3(cameraPosition.x, 0.0, cameraPosition.z));
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 top;
+        uniform vec3 bottom;
+        uniform vec3 uGlow;
+        uniform float uSun;
+        varying float vH;
+        varying vec3 vDir;
+        void main() {
+          float h = clamp(vH, 0.0, 1.0);
+          float t = smoothstep(-0.05, 0.55, h);
+          vec3 c = mix(bottom, top, pow(t, 0.8));
+          c = mix(c, bottom * 1.08, exp(-h * 9.0) * 0.5);
+          // Deeper higher up, melting into the haze at the bottom.
+          c *= mix(0.98, 0.9, smoothstep(0.0, 0.25, h));
+          float sd = max(dot(normalize(vDir), uGlow), 0.0);
+          c += vec3(1.0, 0.9, 0.7) * pow(sd, 8.0) * 0.18 * uSun;
+          gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    });
     for (const id of ['bigBen', 'eye', 'shard', 'gherkin', 'dome', 'bridge'] as BackdropId[]) {
       const g = mergeBackdrop(backdrop(id, this.backdropMat), this.backdropMat);
       g.visible = false;
@@ -114,11 +175,14 @@ export class Sky {
     scene.add(this.root);
   }
 
+  /** 0..1: sun visibility (dimmed by fog and rain). */
+  setSun(amount: number): void {
+    this.uniforms.uSun.value = amount;
+  }
+
   setColors(top: THREE.Color, bottom: THREE.Color): void {
     this.uniforms.top.value.copy(top);
     this.uniforms.bottom.value.copy(bottom);
-    // Distant skyline: a soft mix of the horizon and sky colours.
-    this.backdropMat.color.copy(bottom).lerp(top, 0.3);
   }
 
   /** Show the skyline pieces for the current zone. */

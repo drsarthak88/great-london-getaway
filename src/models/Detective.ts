@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
-import { toon, toonMap } from '../render/ToonMaterials';
+import { pbr, pbrMap, BRASS } from '../render/Materials';
 import { checkTexture } from '../render/Textures';
 import { skinRig } from '../render/Skin';
 import { createRig, type BipedRig } from './Biped';
@@ -35,11 +35,11 @@ const C = {
 };
 
 export function buildDetective(): DetectiveRig {
-  const skin = toon(C.skin);
-  const coat = toonMap(checkTexture(C.coat, C.coatLine1, C.coatLine2, 5));
-  const hatMat = toonMap(checkTexture(C.hat, C.hatLine1, C.hatLine2, 4));
-  const trousers = toon(C.trousers);
-  const ink = toon(C.ink);
+  const skin = pbr(C.skin);
+  const coat = pbrMap(checkTexture(C.coat, C.coatLine1, C.coatLine2, 5));
+  const hatMat = pbrMap(checkTexture(C.hat, C.hatLine1, C.hatLine2, 4));
+  const trousers = pbr(C.trousers);
+  const ink = pbr(C.ink);
 
   const rig = createRig({
     hipHeight: DETECTIVE_HIP_HEIGHT,
@@ -66,7 +66,7 @@ export function buildDetective(): DetectiveRig {
   collar.position.y = 0.98;
   rig.torso.add(collar);
   for (let i = 0; i < 3; i++) {
-    const button = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), toon(C.brass));
+    const button = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), pbr(C.brass, BRASS));
     button.position.set(0, 0.42 - i * 0.16, -0.27);
     button.userData.noOutline = true;
     rig.torso.add(button);
@@ -77,7 +77,7 @@ export function buildDetective(): DetectiveRig {
     hand.add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), skin));
   }
   for (const foot of [rig.footL, rig.footR]) {
-    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), toon(C.shoes));
+    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), pbr(C.shoes, { roughness: 0.25 }));
     shoe.scale.set(1, 0.6, 1.7);
     shoe.position.set(0, -0.02, -0.08);
     foot.add(shoe);
@@ -88,12 +88,12 @@ export function buildDetective(): DetectiveRig {
   head.position.y = 0.22;
   head.scale.set(1, 1.08, 1);
   rig.head.add(head);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), toon(C.nose));
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), pbr(C.nose));
   nose.position.set(0, 0.2, -0.28);
   nose.scale.set(0.9, 1, 1.1);
   rig.head.add(nose);
   for (const side of [-1, 1]) {
-    const tash = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.16, 4, 8), toon(C.tash));
+    const tash = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.16, 4, 8), pbr(C.tash));
     tash.position.set(side * 0.1, 0.1, -0.25);
     tash.rotation.set(0, 0, side * 1.15);
     rig.head.add(tash);
@@ -101,7 +101,7 @@ export function buildDetective(): DetectiveRig {
     eye.position.set(side * 0.095, 0.28, -0.245);
     eye.userData.noOutline = true;
     rig.head.add(eye);
-    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.1, 3, 6), toon(C.tash));
+    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.1, 3, 6), pbr(C.tash));
     brow.position.set(side * 0.1, 0.345, -0.235);
     brow.rotation.z = Math.PI / 2 - side * 0.25;
     rig.head.add(brow);
@@ -134,20 +134,20 @@ export function buildDetective(): DetectiveRig {
     flap.scale.set(1, 1, 0.5);
     rig.head.add(flap);
   }
-  const bow = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), toon(C.hatLine1));
+  const bow = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), pbr(C.hatLine1));
   bow.position.y = 0.65;
   rig.head.add(bow);
 
   // --- The giant magnifying glass, held in the right hand.
   const magnifier = new THREE.Group();
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.035, 0.24, 8), toon(C.handle));
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.035, 0.24, 8), pbr(C.handle));
   handle.position.y = -0.1;
   magnifier.add(handle);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.03, 8, 24), toon(C.brass));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.03, 8, 24), pbr(C.brass, BRASS));
   rim.position.y = -0.4;
   rim.rotation.x = Math.PI / 2;
   magnifier.add(rim);
-  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.015, 24), toon(C.lens, { opacity: 0.55, emissive: 0x6fb7d6, emissiveIntensity: 0.25 }));
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.015, 24), pbr(C.lens, { opacity: 0.55, emissive: 0x6fb7d6, emissiveIntensity: 0.25, roughness: 0.04 }));
   lens.position.y = -0.4;
   lens.userData.noOutline = true;
   magnifier.add(lens);

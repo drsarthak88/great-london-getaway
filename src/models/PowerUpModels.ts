@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
-import { toon } from '../render/ToonMaterials';
+import { pbr, CHROME } from '../render/Materials';
 import { outlineTree } from '../render/Outline';
 import { mergeStatic } from '../render/Merge';
 import type { PowerKind } from '../powerups/PowerUps';
@@ -20,9 +20,9 @@ function m(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0):
 /** Helicopter Tail rotor: two long blades and a hub; spins about its local y axis. */
 export function buildRotor(scale = 1): THREE.Group {
   const g = new THREE.Group();
-  const blade = toon(0xe8862a);
-  const tip = toon(0xb85f17);
-  g.add(m(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 10), toon(0x55585e)));
+  const blade = pbr(0xe8862a);
+  const tip = pbr(0xb85f17);
+  g.add(m(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 10), pbr(0x55585e)));
   for (const dir of [0, Math.PI / 2]) {
     const b = m(new THREE.BoxGeometry(1.5, 0.025, 0.13), blade);
     b.rotation.y = dir;
@@ -49,9 +49,9 @@ export function buildSpring(): THREE.Group {
     const a = t * turns * Math.PI * 2;
     pts.push(new THREE.Vector3(Math.cos(a) * 0.14, -t, Math.sin(a) * 0.14));
   }
-  const coil = m(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), turns * 24, 0.035, 6, false), toon(0xb9c0c8));
+  const coil = m(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), turns * 24, 0.035, 6, false), pbr(0xb9c0c8, CHROME));
   g.add(coil);
-  g.add(m(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 14), toon(0xe8862a), 0, -1, 0));
+  g.add(m(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 14), pbr(0xe8862a), 0, -1, 0));
   outlineTree(g, OUT);
   return g;
 }
@@ -59,9 +59,9 @@ export function buildSpring(): THREE.Group {
 /** Brolly Glide: an open black umbrella. Built hanging along -y (handle at the origin). */
 export function buildBrolly(): THREE.Group {
   const g = new THREE.Group();
-  const black = toon(0x23232a);
-  const wood = toon(0x7a4a26);
-  g.add(m(new THREE.CylinderGeometry(0.02, 0.02, 1.0, 6), toon(0x9a9da3), 0, -0.55, 0));
+  const black = pbr(0x23232a);
+  const wood = pbr(0x7a4a26);
+  g.add(m(new THREE.CylinderGeometry(0.02, 0.02, 1.0, 6), pbr(0x9a9da3), 0, -0.55, 0));
   const hook = m(new THREE.TorusGeometry(0.07, 0.022, 6, 12, Math.PI), wood, 0.07, 0.0, 0);
   hook.rotation.z = Math.PI;
   g.add(hook);
@@ -70,7 +70,7 @@ export function buildBrolly(): THREE.Group {
   canopy.scale.set(1, 0.55, 1);
   canopy.rotation.x = Math.PI;
   g.add(canopy);
-  g.add(m(new THREE.ConeGeometry(0.03, 0.14, 6).rotateX(Math.PI), toon(0x9a9da3), 0, -1.48, 0));
+  g.add(m(new THREE.ConeGeometry(0.03, 0.14, 6).rotateX(Math.PI), pbr(0x9a9da3), 0, -1.48, 0));
   outlineTree(g, OUT);
   return g;
 }
@@ -78,8 +78,8 @@ export function buildBrolly(): THREE.Group {
 /** Teacup Magnet: a floating china cup and saucer. */
 export function buildTeacup(): THREE.Group {
   const g = new THREE.Group();
-  const china = toon(0xfbf7ee);
-  const band = toon(0x3d6fb6);
+  const china = pbr(0xfbf7ee, { roughness: 0.15 });
+  const band = pbr(0x3d6fb6);
   const profile = [
     new THREE.Vector2(0.0, 0.0),
     new THREE.Vector2(0.14, 0.0),
@@ -91,7 +91,7 @@ export function buildTeacup(): THREE.Group {
   ];
   g.add(m(new THREE.LatheGeometry(profile, 18), china, 0, 0.06, 0));
   g.add(m(new THREE.TorusGeometry(0.235, 0.018, 6, 20).rotateX(Math.PI / 2), band, 0, 0.27, 0));
-  g.add(m(new THREE.CylinderGeometry(0.2, 0.2, 0.01, 18), toon(0x8a5a2b), 0, 0.29, 0));
+  g.add(m(new THREE.CylinderGeometry(0.2, 0.2, 0.01, 18), pbr(0x8a5a2b), 0, 0.29, 0));
   const handle = m(new THREE.TorusGeometry(0.075, 0.022, 6, 12, Math.PI * 1.3), china, 0.25, 0.18, 0);
   handle.rotation.z = -Math.PI * 0.65;
   g.add(handle);
@@ -104,8 +104,8 @@ export function buildTeacup(): THREE.Group {
 /** Bobby's Helmet: a tall navy custodian helmet with a silver badge and top rose. */
 export function buildHelmet(): THREE.Group {
   const g = new THREE.Group();
-  const navy = toon(0x1f2a4a);
-  const silver = toon(0xd5d9e0);
+  const navy = pbr(0x1f2a4a);
+  const silver = pbr(0xd5d9e0, CHROME);
   const dome = m(new THREE.SphereGeometry(0.31, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), navy, 0, 0.0, 0);
   dome.scale.set(1, 1.55, 1.05);
   g.add(dome);
@@ -131,9 +131,9 @@ export function buildCorgi(): CorgiModel {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const orange = toon(0xe0913b);
-  const white = toon(0xfbf3e4);
-  const ink = toon(0x2b2118);
+  const orange = pbr(0xe0913b);
+  const white = pbr(0xfbf3e4);
+  const ink = pbr(0x2b2118);
   const trunk = m(new THREE.CapsuleGeometry(0.2, 0.5, 6, 12).rotateX(Math.PI / 2), orange, 0, 0.36, 0);
   body.add(trunk);
   const belly = m(new THREE.CapsuleGeometry(0.15, 0.4, 4, 10).rotateX(Math.PI / 2), white, 0, 0.3, -0.02);
@@ -154,7 +154,7 @@ export function buildCorgi(): CorgiModel {
     eye.userData.noOutline = true;
     head.add(eye);
   }
-  const mouth = m(new THREE.SphereGeometry(0.04, 8, 6), toon(0xd0505a), 0, -0.09, -0.18);
+  const mouth = m(new THREE.SphereGeometry(0.04, 8, 6), pbr(0xd0505a), 0, -0.09, -0.18);
   mouth.scale.set(1.2, 0.2, 0.6);
   mouth.userData.noOutline = true;
   head.add(mouth);
@@ -261,9 +261,9 @@ const RING_COLORS: Record<PowerKind, number> = {
 /** A floating pickup: a glowing ring around a mini model, inside a soft bubble. */
 export function buildPickup(kind: PowerKind): THREE.Group {
   const g = new THREE.Group();
-  const ring = m(new THREE.TorusGeometry(0.55, 0.06, 8, 28), toon(RING_COLORS[kind], { emissive: RING_COLORS[kind], emissiveIntensity: 0.55 }));
+  const ring = m(new THREE.TorusGeometry(0.55, 0.06, 8, 28), pbr(RING_COLORS[kind], { emissive: RING_COLORS[kind], emissiveIntensity: 1.6 }));
   g.add(ring);
-  const bubble = m(new THREE.SphereGeometry(0.53, 18, 12), toon(0xffffff, { opacity: 0.22, emissive: 0xfff4d6, emissiveIntensity: 0.4 }));
+  const bubble = m(new THREE.SphereGeometry(0.53, 18, 12), pbr(0xffffff, { opacity: 0.22, emissive: 0xfff4d6, emissiveIntensity: 0.4 }));
   bubble.userData.noOutline = true;
   (bubble.material as THREE.Material).depthWrite = false;
   g.add(bubble);
@@ -278,7 +278,7 @@ export function buildPickup(kind: PowerKind): THREE.Group {
 /** Tea Time steam: a few soft puffs that swirl and rise around Jack. */
 export function buildSteam(count = 10): { root: THREE.Group; update(t: number): void } {
   const root = new THREE.Group();
-  const mat = toon(0xffffff, { opacity: 0.55, emissive: 0xffffff, emissiveIntensity: 0.6 });
+  const mat = pbr(0xffffff, { opacity: 0.55, emissive: 0xffffff, emissiveIntensity: 0.6 });
   mat.depthWrite = false;
   const geo = new THREE.SphereGeometry(0.16, 10, 8);
   const puffs: THREE.Mesh[] = [];

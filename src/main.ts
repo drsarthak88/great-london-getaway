@@ -15,6 +15,9 @@ function hideSplash(): void {
 async function boot(): Promise<void> {
   if (new URLSearchParams(location.search).has('gallery')) {
     // Model review page; split into its own chunk so players never download it.
+    const q = await import('./render/Quality');
+    const forced = new URLSearchParams(location.search).get('quality');
+    q.setActiveTier(q.resolveTier(q.isQualitySetting(forced) ? forced : 'auto', q.readDevice()));
     const m = await import('./debug/Gallery');
     m.startGallery(canvas, uiRoot);
     hideSplash();
@@ -29,6 +32,10 @@ async function boot(): Promise<void> {
   ]);
   const store = new LocalStore();
   const profile = await loadProfile(store);
+  // Pick the graphics tier before any material is created (`?quality=low|medium|high` overrides).
+  const { readDevice, resolveTier, setActiveTier, isQualitySetting } = await import('./render/Quality');
+  const forced = new URLSearchParams(location.search).get('quality');
+  setActiveTier(resolveTier(isQualitySetting(forced) ? forced : profile.settings.quality, readDevice()));
   const audio = new AudioEngine();
   const game = new Game(canvas, uiRoot, profile);
   game.events.on(audio.onEvent);

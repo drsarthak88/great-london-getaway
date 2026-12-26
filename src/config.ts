@@ -10,9 +10,7 @@ export const CONFIG = {
     /** Wider field of view in portrait so all three lanes stay on screen. */
     fovPortrait: 74,
     near: 0.1,
-    far: 260,
-    /** Number of light bands in the toon gradient ramp (3-4 reads as "storybook"). */
-    toonSteps: 4,
+    far: 340,
     /** Thickness of inverted-hull outlines in world units. */
     outlineThickness: 0.035,
     /** Thinner ink line for characters, which are small on screen and seen close up. */

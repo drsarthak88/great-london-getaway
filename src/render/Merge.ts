@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { toonVertexColors } from './ToonMaterials';
+import { pbrVertexColors } from './Materials';
 
 /**
- * Draw-call reduction by merging. Plain single-colour toon parts are baked into one
+ * Draw-call reduction by merging. Plain single-colour parts are baked into one
  * mesh with per-vertex colours and a single shared material; textured, glowing or
  * see-through parts are merged per material. A double-decker built from ~60
  * primitives becomes 4-5 draw calls (plus outlines).
@@ -23,33 +23,34 @@ type ToonLike = THREE.Material & {
   vertexColors?: boolean;
 };
 
-/** Can this material be replaced by a vertex colour? (Glowing ones too: see bakedColor.) */
-function isPlain(mat: ToonLike): boolean {
-  if (!(mat as THREE.MeshToonMaterial).isMeshToonMaterial) return false;
+/** Can this material be replaced by a vertex colour + per-vertex surface values? */
+export function isPlain(mat: ToonLike): boolean {
+  if (!mat.userData.plain) return false;
   return !(mat.map || mat.vertexColors || mat.transparent || (mat.opacity ?? 1) < 1);
 }
 
-/**
- * The colour to bake for a material. Glowing parts (lamps, gold trim) get their glow
- * added in, so they still read as bright after merging, at no extra draw call.
- */
-const baked = new THREE.Color();
-function bakedColor(mat: ToonLike): THREE.Color {
-  baked.copy(mat.color!);
-  const e = mat.emissive;
-  if (e && mat.emissiveIntensity) {
-    const k = mat.emissiveIntensity * 0.6;
-    baked.r = Math.min(1, baked.r + e.r * k);
-    baked.g = Math.min(1, baked.g + e.g * k);
-    baked.b = Math.min(1, baked.b + e.b * k);
-  }
-  return baked;
+/** Vertex surface values (gloss, metalness, glow) of a plain material; see Materials.surfOf. */
+export function surfFor(mat: THREE.Material): [number, number, number] {
+  const s = mat.userData.surf as [number, number, number] | undefined;
+  if (!s) return [0.38, 0, 0];
+  // Glow is relative to the base colour (the shader adds colour x glow).
+  const c = (mat as ToonLike).color;
+  const m = c ? Math.max(c.r, c.g, c.b, 0.15) : 1;
+  return [s[0], s[1], Math.min(4, s[2] / m)];
+}
+
+/** Fill a constant per-vertex attribute. */
+export function constAttr(n: number, v: readonly number[]): THREE.BufferAttribute {
+  const k = v.length;
+  const a = new Float32Array(n * k);
+  for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) a[i * k + j] = v[j];
+  return new THREE.BufferAttribute(a, k);
 }
 
 const tmp = new THREE.Matrix4();
 
 /** Clone a mesh's geometry into `space`, non-indexed, with only the attributes we need. */
-function bake(m: THREE.Mesh, toSpace: THREE.Matrix4, keepUv: boolean, color: THREE.Color | null): THREE.BufferGeometry {
+function bake(m: THREE.Mesh, toSpace: THREE.Matrix4, keepUv: boolean, color: THREE.Color | null, surf: readonly number[] | null = null): THREE.BufferGeometry {
   const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
   for (const name of Object.keys(g.attributes)) {
     if (name === 'position' || name === 'normal' || (name === 'uv' && keepUv)) continue;
@@ -67,6 +68,7 @@ function bake(m: THREE.Mesh, toSpace: THREE.Matrix4, keepUv: boolean, color: THR
     }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
   }
+  if (surf) g.setAttribute('surf', constAttr(g.attributes.position.count, surf));
   return g;
 }
 
@@ -89,7 +91,7 @@ function mergeInto(owner: THREE.Object3D, meshes: THREE.Mesh[]): void {
   for (const m of meshes) {
     const mat = m.material as ToonLike;
     if (isPlain(mat)) {
-      vc[m.userData.noOutline ? 1 : 0].push(bake(m, inv, false, bakedColor(mat)));
+      vc[m.userData.noOutline ? 1 : 0].push(bake(m, inv, false, mat.color!, surfFor(mat)));
     } else {
       let list = byMat.get(mat);
       if (!list) byMat.set(mat, (list = []));
@@ -102,7 +104,7 @@ function mergeInto(owner: THREE.Object3D, meshes: THREE.Mesh[]): void {
     const merged = mergeGeometries(geos, false);
     geos.forEach((g) => g.dispose());
     if (!merged) return;
-    const mesh = new THREE.Mesh(merged, toonVertexColors());
+    const mesh = new THREE.Mesh(merged, pbrVertexColors());
     mesh.name = 'merged';
     if (i === 1) mesh.userData.noOutline = true;
     owner.add(mesh);

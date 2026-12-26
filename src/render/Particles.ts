@@ -15,15 +15,17 @@ interface Preset {
   drift: number;
   /** Spread sideways mostly (dust) or in all directions. */
   flat?: boolean;
+  /** Brightness: above 1 the particle glows (blooms) on the high and medium tiers. */
+  glow?: number;
 }
 
 const PRESETS: Record<ParticleKind, Preset> = {
-  sparkle: { colors: [0xffd23a, 0xfff3a0, 0xffffff, 0xff8a3d], size: [0.08, 0.14], speed: [1.5, 3.5], up: [1, 3.5], gravity: -6, life: [0.35, 0.55], drift: 0.25 },
+  sparkle: { colors: [0xffd23a, 0xfff3a0, 0xffffff, 0xff8a3d], size: [0.08, 0.14], speed: [1.5, 3.5], up: [1, 3.5], gravity: -6, life: [0.35, 0.55], drift: 0.25, glow: 3.2 },
   dust: { colors: [0xf2e4c4, 0xe8d6b0, 0xffffff], size: [0.14, 0.26], speed: [1.5, 3], up: [0.2, 1], gravity: 1.2, life: [0.35, 0.6], drift: 1, flat: true },
-  splash: { colors: [0x8fdcff, 0xffffff, 0x46b5ff], size: [0.09, 0.17], speed: [1, 3], up: [3.5, 6.5], gravity: -16, life: [0.5, 0.8], drift: 1 },
+  splash: { colors: [0x8fdcff, 0xffffff, 0x46b5ff], size: [0.09, 0.17], speed: [1, 3], up: [3.5, 6.5], gravity: -16, life: [0.5, 0.8], drift: 1, glow: 1.4 },
   debris: { colors: [0xff4d6d, 0xffc93c, 0x4cc96f, 0x46b5ff, 0xffffff, 0xff8a3d], size: [0.14, 0.26], speed: [4, 8], up: [3, 7], gravity: -15, life: [0.8, 1.2], drift: 1 },
-  confetti: { colors: [0xff4d6d, 0xffc93c, 0x4cc96f, 0x46b5ff, 0xb47cff, 0xff8fb1], size: [0.09, 0.15], speed: [2, 5], up: [3, 6], gravity: -6, life: [0.9, 1.4], drift: 0.4 },
-  stars: { colors: [0xffd23a, 0xffffff], size: [0.12, 0.2], speed: [1.5, 2.5], up: [1.5, 3], gravity: -3, life: [0.5, 0.8], drift: 0.2 },
+  confetti: { colors: [0xff4d6d, 0xffc93c, 0x4cc96f, 0x46b5ff, 0xb47cff, 0xff8fb1], size: [0.09, 0.15], speed: [2, 5], up: [3, 6], gravity: -6, life: [0.9, 1.4], drift: 0.4, glow: 1.3 },
+  stars: { colors: [0xffd23a, 0xffffff], size: [0.12, 0.2], speed: [1.5, 2.5], up: [1.5, 3], gravity: -3, life: [0.5, 0.8], drift: 0.2, glow: 2.6 },
 };
 
 /**
@@ -88,7 +90,7 @@ export class Particles {
       this.grav[i] = P.gravity;
       this.drift[i] = P.drift;
       this.spin[i] = (Math.random() - 0.5) * 20;
-      this.mesh.setColorAt(i, this.c.setHex(P.colors[(Math.random() * P.colors.length) | 0]));
+      this.mesh.setColorAt(i, this.c.setHex(P.colors[(Math.random() * P.colors.length) | 0]).multiplyScalar(P.glow ?? 1));
     }
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }

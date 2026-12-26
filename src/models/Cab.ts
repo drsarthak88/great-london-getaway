@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { toon, toonMap } from '../render/ToonMaterials';
+import { pbr, pbrMap, GLOSS_PAINT, GLASS, CHROME } from '../render/Materials';
 import { signTexture } from '../render/Textures';
 import { mergeStatic } from '../render/Merge';
 import { outlineTree } from '../render/Outline';
@@ -23,9 +23,9 @@ const C = {
 export function buildCab(): THREE.Group {
   const { width: W, length: L } = CAB_SIZE;
   const g = new THREE.Group();
-  const body = toon(C.body);
-  const glass = toon(C.glass);
-  const chrome = toon(C.chrome);
+  const body = pbr(C.body, GLOSS_PAINT);
+  const glass = pbr(C.glass, GLASS);
+  const chrome = pbr(C.chrome, CHROME);
   const front = L / 2;
 
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
@@ -50,7 +50,7 @@ export function buildCab(): THREE.Group {
   add(new RoundedBoxGeometry(W + 0.06, 0.14, 0.2, 2, 0.05), chrome, 0, 0.36, -front);
 
   // Round headlamps perched on the wings.
-  const lampMat = toon(C.lamp, { emissive: 0xffd27a, emissiveIntensity: 0.6 });
+  const lampMat = pbr(C.lamp, { emissive: 0xffd27a, emissiveIntensity: 2.2 });
   for (const side of [-1, 1]) {
     const housing = add(new THREE.CylinderGeometry(0.15, 0.15, 0.18, 14).rotateX(Math.PI / 2), chrome, side * 0.66, 1.16, front - 0.3);
     housing.position.z = front - 0.3;
@@ -64,7 +64,7 @@ export function buildCab(): THREE.Group {
   const hubGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.28, 10).rotateZ(Math.PI / 2);
   for (const z of [front - 0.85, -front + 0.85]) {
     for (const side of [-1, 1]) {
-      add(tyreGeo, toon(C.tyre), side * (W / 2 - 0.1), 0.38, z);
+      add(tyreGeo, pbr(C.tyre), side * (W / 2 - 0.1), 0.38, z);
       add(hubGeo, chrome, side * (W / 2 - 0.1), 0.38, z);
     }
   }
@@ -74,7 +74,7 @@ export function buildCab(): THREE.Group {
   // TAXI roof sign glows, so keep it separate.
   const sign = new THREE.Mesh(
     new THREE.BoxGeometry(0.62, 0.17, 0.24),
-    toonMap(signTexture(['TAXI'], C.sign, 0x2b2118, 128, 40), { emissive: 0xffa500, emissiveIntensity: 0.35 }),
+    pbrMap(signTexture(['TAXI'], C.sign, 0x2b2118, 128, 40), { emissive: 0xffffff, emissiveIntensity: 1.3 }),
   );
   sign.position.set(0, 1.9, -0.05);
   g.add(sign);

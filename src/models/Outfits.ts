@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
-import { toon, toonMap } from '../render/ToonMaterials';
+import { pbr, pbrMap } from '../render/Materials';
 import { checkTexture, stripeTexture } from '../render/Textures';
 import { mergeStatic } from '../render/Merge';
 import { outlineTree } from '../render/Outline';
@@ -19,7 +19,7 @@ function m(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0):
 
 export function buildFlatCap(): THREE.Group {
   const g = new THREE.Group();
-  const tweed = toonMap(checkTexture(0x8a6a4a, 0x5a4030, 0xe0c090, 4));
+  const tweed = pbrMap(checkTexture(0x8a6a4a, 0x5a4030, 0xe0c090, 4));
   const crown = m(new THREE.SphereGeometry(0.33, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), tweed, 0, -0.14, 0.02);
   crown.scale.set(1.12, 0.5, 1.15);
   g.add(crown);
@@ -33,12 +33,12 @@ export function buildFlatCap(): THREE.Group {
 
 export function buildBowler(): THREE.Group {
   const g = new THREE.Group();
-  const black = toon(0x26262e);
+  const black = pbr(0x26262e);
   const dome = m(new THREE.SphereGeometry(0.26, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), black, 0, -0.06, 0);
   dome.scale.set(1, 1.05, 1.05);
   g.add(dome);
   g.add(m(new THREE.CylinderGeometry(0.4, 0.4, 0.03, 24), black, 0, -0.07, 0));
-  g.add(m(new THREE.CylinderGeometry(0.265, 0.265, 0.06, 20), toon(0xe63946), 0, -0.02, 0));
+  g.add(m(new THREE.CylinderGeometry(0.265, 0.265, 0.06, 20), pbr(0xe63946), 0, -0.02, 0));
   mergeStatic(g);
   outlineTree(g, OUT);
   return g;
@@ -46,8 +46,8 @@ export function buildBowler(): THREE.Group {
 
 export function buildUnionScarf(): { root: THREE.Group; tails: THREE.Group } {
   const g = new THREE.Group();
-  const cloth = toonMap(stripeTexture(0xe63946, 0x1d4ed8, 6));
-  const white = toon(0xffffff);
+  const cloth = pbrMap(stripeTexture(0xe63946, 0x1d4ed8, 6));
+  const white = pbr(0xffffff);
   const wrap = m(new THREE.TorusGeometry(0.2, 0.075, 8, 18), cloth, 0, 0, 0);
   wrap.rotation.x = Math.PI / 2;
   g.add(wrap);
@@ -66,12 +66,12 @@ export function buildUnionScarf(): { root: THREE.Group; tails: THREE.Group } {
 
 export function buildPearlyJacket(): THREE.Group {
   const g = new THREE.Group();
-  const navy = toon(0x1c2340);
+  const navy = pbr(0x1c2340);
   const shell = m(new THREE.CapsuleGeometry(0.29, 0.18, 6, 16), navy, 0, 0.3, 0);
   shell.scale.set(1.02, 1, 0.92);
   g.add(shell);
   // Pearl buttons in rows and swirls, front and back.
-  const pearl = toon(0xfffaf0, { emissive: 0xffffff, emissiveIntensity: 0.25 });
+  const pearl = pbr(0xfffaf0, { emissive: 0xffffff, emissiveIntensity: 0.25 });
   const bead = new THREE.SphereGeometry(0.028, 6, 5);
   for (let row = 0; row < 5; row++) {
     const y = 0.12 + row * 0.08;
@@ -84,7 +84,7 @@ export function buildPearlyJacket(): THREE.Group {
   }
   // Lapels.
   for (const s of [-1, 1]) {
-    const lapel = m(new THREE.BoxGeometry(0.08, 0.28, 0.03), toon(0x2b3566), s * 0.09, 0.42, -0.26);
+    const lapel = m(new THREE.BoxGeometry(0.08, 0.28, 0.03), pbr(0x2b3566), s * 0.09, 0.42, -0.26);
     lapel.rotation.z = s * 0.35;
     g.add(lapel);
   }

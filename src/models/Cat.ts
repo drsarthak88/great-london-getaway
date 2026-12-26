@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
-import { toon, toonMap } from '../render/ToonMaterials';
+import { pbr, pbrMap } from '../render/Materials';
 import { stripeTexture } from '../render/Textures';
 import { skinRig } from '../render/Skin';
 import { createRig, type BipedRig } from './Biped';
@@ -36,12 +36,12 @@ const C = {
 };
 
 export function buildCat(): CatRig {
-  const ginger = toon(C.ginger);
-  const dark = toon(C.darkGinger);
-  const cream = toon(C.cream);
-  const pink = toon(C.pink);
-  const ink = toon(C.ink);
-  const jumper = toonMap(stripeTexture(0x2d2a33, 0xf2ead8, 8));
+  const ginger = pbr(C.ginger, { roughness: 0.78 });
+  const dark = pbr(C.darkGinger);
+  const cream = pbr(C.cream);
+  const pink = pbr(C.pink);
+  const ink = pbr(C.ink);
+  const jumper = pbrMap(stripeTexture(0x2d2a33, 0xf2ead8, 8));
 
   const rig = createRig({
     hipHeight: CAT_HIP_HEIGHT,
@@ -64,7 +64,7 @@ export function buildCat(): CatRig {
   rig.torso.add(bib);
 
   // Satchel strap across the chest and the Golden Teapot riding on his back.
-  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.028, 6, 24), toon(C.strap));
+  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.028, 6, 24), pbr(C.strap));
   strap.position.y = 0.32;
   strap.rotation.set(Math.PI / 2, 0.75, 0);
   strap.scale.set(1, 0.92, 1);
@@ -144,11 +144,11 @@ export function buildCat(): CatRig {
   nose.scale.set(1.3, 0.8, 1);
   rig.head.add(nose);
   for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 10), toon(C.white));
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 10), pbr(C.white, { roughness: 0.12 }));
     eye.position.set(side * 0.125, 0.315, -0.27);
     eye.scale.set(1, 1.15, 0.7);
     rig.head.add(eye);
-    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), toon(C.iris));
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), pbr(C.iris, { roughness: 0.08 }));
     iris.position.set(side * 0.12, 0.31, -0.318);
     iris.scale.set(1, 1.2, 0.5);
     iris.userData.noOutline = true;

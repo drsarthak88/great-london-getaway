@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { toonVertexColors } from './ToonMaterials';
+import { pbrVertexColors } from './Materials';
+import { constAttr, surfFor } from './Merge';
 import { outlineTree } from './Outline';
 
 /**
@@ -87,16 +88,11 @@ export function skinRig<T extends { root: THREE.Object3D }>(rig: T, outline: num
       bucketMat = mat;
     } else {
       key = m.userData.noOutline ? 'vc:plain' : 'vc:outlined';
-      bucketMat = toonVertexColors();
-      const c = mat.color!.clone();
-      if (mat.emissive && mat.emissiveIntensity) c.add(mat.emissive.clone().multiplyScalar(mat.emissiveIntensity * 0.6));
-      const col = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) {
-        col[i * 3] = Math.min(1, c.r);
-        col[i * 3 + 1] = Math.min(1, c.g);
-        col[i * 3 + 2] = Math.min(1, c.b);
-      }
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      // Characters get a Fresnel rim light so they pop out of the busy street.
+      bucketMat = pbrVertexColors({ rim: true });
+      const c = mat.color!;
+      geo.setAttribute('color', constAttr(n, [c.r, c.g, c.b]));
+      geo.setAttribute('surf', constAttr(n, surfFor(mat)));
     }
     let b = buckets.get(key);
     if (!b) buckets.set(key, (b = { mat: bucketMat, geos: [], noOutline: key === 'vc:plain' || !!m.userData.noOutline }));
