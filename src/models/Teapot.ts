@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
-import { toon } from '../render/ToonMaterials';
+import { pbr } from '../render/Materials';
 import { outlineTree } from '../render/Outline';
 import { mergeStatic } from '../render/Merge';
 
 /** The stolen Golden Teapot, built from primitives (used in the intro and on Jack's back later). */
 export function buildTeapot(): THREE.Group {
   const g = new THREE.Group();
-  const gold = toon(CONFIG.colors.gold, { emissive: 0x6b4500, emissiveIntensity: 0.25 });
+  const gold = pbr(CONFIG.colors.gold, { emissive: 0xffb020, emissiveIntensity: 0.2, metalness: 1, roughness: 0.18 });
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.6, 24, 16), gold);
   body.scale.set(1, 0.8, 1);
   g.add(body);

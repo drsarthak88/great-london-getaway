@@ -228,6 +228,7 @@ html { font-size: clamp(15px, 0.55rem + 1.6vmin, 24px); }
 .setting em { display: block; font-weight: normal; font-size: 0.8rem; opacity: 0.7; }
 .setting input[type='range'] { width: 50%; accent-color: #e63946; height: 2rem; }
 .setting input[type='checkbox'] { width: 1.8rem; height: 1.8rem; accent-color: #16a34a; flex: none; }
+.setting-select { font: inherit; font-size: 1rem; padding: 0.35rem 0.6rem; border-radius: 0.6rem; border: 3px solid #2b2118; background: #fffaf0; color: #2b2118; min-height: 2.4rem; }
 .setting-row { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1rem; }
 
 /* ---------- second chance ---------- */

@@ -1,3 +1,4 @@
+import { activeTier, isQualitySetting, type QualitySetting } from '../render/Quality';
 import type { Game, RunSummary } from '../game/Game';
 import type { Action } from '../input/Input';
 import type { MissionDef } from '../data/missions';
@@ -11,6 +12,8 @@ import { POWER_KINDS, POWER_NAMES, powerDuration } from '../powerups/PowerUps';
 import { CONFIG } from '../config';
 import { POWER_ICONS } from './Hud';
 import { COIN_ICON, MENU_ICONS, OUTFIT_ICONS, TOKEN_ICON, bonesFace, chaseScene, jackFace, museumScene, spottedScene, teapot, yourTurnScene } from './art';
+
+const QUALITY_LABELS: Record<QualitySetting, string> = { auto: 'Auto', high: 'High', medium: 'Medium', low: 'Low (fastest)' };
 
 type Screen = 'title' | 'intro' | 'shop' | 'missions' | 'settings' | 'pause' | 'continue' | 'casefile' | 'none';
 
@@ -260,6 +263,19 @@ export class App {
       case 'vibration':
         s.vibration = el.checked;
         break;
+      case 'quality': {
+        if (!isQualitySetting(el.value)) return;
+        s.quality = el.value;
+        this.persist();
+        // Materials are built for one tier at start-up, so a change needs a fresh start.
+        // From the title screen do it now; mid-run (paused) it waits for next time.
+        if (this.game.state !== 'paused') window.setTimeout(() => location.reload(), 150);
+        else {
+          const note = this.root.querySelector('[data-quality-note]');
+          if (note) note.textContent = 'Changes next time you open the game.';
+        }
+        return;
+      }
       default:
         return;
     }
@@ -457,6 +473,12 @@ export class App {
 
   // ---------------- settings ----------------
 
+  private qualityNote(): string {
+    const t = activeTier();
+    const now = { high: 'High', medium: 'Medium', low: 'Low' }[t];
+    return this.profile.settings.quality === 'auto' ? `Picked for this device: ${now}` : 'Lower it if the game feels slow';
+  }
+
   private settingsHtml(): string {
     const s = this.profile.settings;
     return `
@@ -466,6 +488,10 @@ export class App {
         <label class="setting"><span>Sound effects</span><input type="range" name="sfx" min="0" max="100" value="${Math.round(s.sfx * 100)}"/></label>
         <label class="setting setting-toggle"><span>Reduced motion<em>No screen shake or bouncy menus</em></span><input type="checkbox" name="reducedMotion" ${s.reducedMotion ? 'checked' : ''}/></label>
         <label class="setting setting-toggle"><span>Colour-blind friendly<em>Clearer colours and labels</em></span><input type="checkbox" name="colourBlind" ${s.colourBlind ? 'checked' : ''}/></label>
+        <label class="setting"><span>Graphics<em data-quality-note>${this.qualityNote()}</em></span>
+          <select name="quality" class="setting-select">
+            ${(['auto', 'high', 'medium', 'low'] as const).map((q) => `<option value="${q}" ${s.quality === q ? 'selected' : ''}>${QUALITY_LABELS[q]}</option>`).join('')}
+          </select></label>
         ${'vibrate' in navigator ? `<label class="setting setting-toggle"><span>Vibration<em>A little buzz when Jack bumps into things</em></span><input type="checkbox" name="vibration" ${s.vibration ? 'checked' : ''}/></label>` : ''}
         <div class="setting-row">
           <button class="btn btn-small" data-act="story">Read the story again</button>

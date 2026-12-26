@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { CONFIG } from '../config';
-import { toon, toonMap, toonVertexColors } from '../render/ToonMaterials';
+import { pbr, pbrMap, pbrVertexColors, type LitMaterial } from '../render/Materials';
 import { outlineTree } from '../render/Outline';
+import { getWaterNormal, patchFacade, patchGround, SURFACE_UNIFORMS } from '../render/Surfaces';
 import { mergeStatic } from '../render/Merge';
 import { TrackLayout } from './TrackLayout';
 import { mulberry32 } from '../utils/random';
@@ -51,8 +52,9 @@ export class World {
   readonly root = new THREE.Group();
   readonly layout: TrackLayout;
   /** Shared lantern material, brightened in fog. */
-  readonly lanternMat: THREE.MeshToonMaterial;
+  readonly lanternMat: LitMaterial;
   private readonly waterTex: THREE.Texture;
+  private waterNormal: THREE.Texture | null = null;
   private readonly chunks: Chunk[] = [];
   /**
    * Street furniture shared by all chunks: one instanced mesh per kind, each chunk
@@ -97,12 +99,30 @@ export class World {
     const lanternGeo = new RoundedBoxGeometry(0.42, 0.55, 0.42, 1, 0.08);
     const waterGeo = new THREE.PlaneGeometry(40, L + 0.05).rotateX(-Math.PI / 2).translate(0, 0.02, -L / 2);
 
-    const buildingMat = toon(0xffffff);
-    const windowMat = toonMap(windowTexture());
-    const doorMat = toonMap(doorTexture());
-    this.lanternMat = toon(0xffe58a, { emissive: 0xffc23a, emissiveIntensity: 0.7 });
+    // Facades: brick / stucco / aged plaster from procedural maps (render/Surfaces.ts).
+    const buildingMat = pbr(0xffffff, { unique: true, roughness: 0.8 });
+    patchFacade(buildingMat);
+    const leafMat = pbr(0xffffff, { roughness: 0.85 });
+    // Glass panes and glossy painted front doors catch the sky.
+    const windowMat = pbrMap(windowTexture(), { roughness: 0.28 });
+    const doorMat = pbrMap(doorTexture(), { roughness: 0.32 });
+    // Glass lanterns glow right through (bright enough to bloom).
+    this.lanternMat = pbr(0xfff0b0, { emissive: 0xffc23a, emissiveIntensity: 1.6, roughness: 0.2, unique: true });
     this.waterTex = waterTexture();
-    const waterMat = toonMap(this.waterTex, { emissive: 0x0f8fc0, emissiveIntensity: 0.25 });
+    const waterMat = pbrMap(this.waterTex, { emissive: 0x0f8fc0, emissiveIntensity: 0.12, roughness: 0.1, unique: true });
+    if ((waterMat as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+      const wn = getWaterNormal();
+      wn.repeat.set(5, 8);
+      (waterMat as THREE.MeshStandardMaterial).normalMap = wn;
+      (waterMat as THREE.MeshStandardMaterial).normalScale.set(0.6, 0.6);
+      this.waterNormal = wn;
+    }
+    // The street base: asphalt, paint, paving and grass, with wet patches and lamplight.
+    const groundMat = pbr(0xffffff, { unique: true, roughness: 0.85 });
+    groundMat.vertexColors = true;
+    patchGround(groundMat, ROAD_HALF, STREET_EDGE, ROAD_HALF + 0.6, L / 2, L / 8);
+    const kinds: Record<Part, number> = { road: 0, mark: 1, pave: 2, ground: 3 };
+    const kindAttr = new THREE.BufferAttribute(Float32Array.from(this.partOf, (p) => kinds[p]), 1);
 
     const n = chunkCount;
     const shared = (geo: THREE.BufferGeometry, mat: THREE.Material, cap: number, colours: boolean, outline: boolean): THREE.InstancedMesh => {
@@ -121,10 +141,10 @@ export class World {
     this.windows = shared(windowGeo, windowMat, CAP.windows, false, false);
     this.doors = shared(windowGeo, doorMat, CAP.doors, true, false);
     this.chimneys = shared(chimneyGeo, buildingMat, CAP.chimneys, true, true);
-    this.trunks = shared(trunkGeo, toon(0x9a5b2e), CAP.trees, false, false);
-    this.canopies = shared(canopyGeo, buildingMat, CAP.trees, true, true);
-    this.stalls = shared(stallGeo, toonVertexColors(), CAP.stalls, false, true);
-    this.lamps = shared(lampGeo, toon(0x24324a), CAP.lamps, false, false);
+    this.trunks = shared(trunkGeo, pbr(0x9a5b2e), CAP.trees, false, false);
+    this.canopies = shared(canopyGeo, leafMat, CAP.trees, true, true);
+    this.stalls = shared(stallGeo, pbrVertexColors(), CAP.stalls, false, true);
+    this.lamps = shared(lampGeo, pbr(0x24324a, { roughness: 0.35, metalness: 0.6 }), CAP.lamps, false, false);
     this.lanterns = shared(lanternGeo, this.lanternMat, CAP.lamps, false, false);
 
     for (let i = 0; i < chunkCount; i++) {
@@ -135,13 +155,16 @@ export class World {
       geo.setAttribute('position', baseGeo.attributes.position);
       geo.setAttribute('normal', baseGeo.attributes.normal);
       geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(baseGeo.attributes.position.count * 3), 3));
+      geo.setAttribute('kind', kindAttr);
       geo.boundingSphere = baseGeo.boundingSphere;
-      const base = new THREE.Mesh(geo, toonVertexColors());
+      const base = new THREE.Mesh(geo, groundMat);
+      base.userData.noCast = true;
       group.add(base);
 
       const water: [THREE.Mesh, THREE.Mesh] = [new THREE.Mesh(waterGeo, waterMat), new THREE.Mesh(waterGeo, waterMat)];
       water[0].position.x = -(STREET_EDGE + 20);
       water[1].position.x = STREET_EDGE + 20;
+      water[0].userData.noCast = water[1].userData.noCast = true;
       group.add(water[0], water[1]);
 
       this.chunks.push({ group, base, water });
@@ -165,6 +188,8 @@ export class World {
     this.root.position.z = distance;
     // Ripple the river.
     this.waterTex.offset.set(this.time * 0.03, this.time * 0.05);
+    this.waterNormal?.offset.set(-this.time * 0.02, this.time * 0.04);
+    SURFACE_UNIFORMS.uScroll.value = distance;
   }
 
   /** Build the road/markings/pavement/ground base once, remembering which part each vertex is. */
@@ -187,7 +212,7 @@ export class World {
     const g = new THREE.Group();
     const meshes: THREE.Mesh[] = [];
     for (const [geo, part, x, y, z] of parts) {
-      const m = new THREE.Mesh(geo.index ? geo.toNonIndexed() : geo, toon(0xffffff));
+      const m = new THREE.Mesh(geo.index ? geo.toNonIndexed() : geo, pbr(0xffffff));
       m.position.set(x, y, z);
       m.userData.part = part;
       g.add(m);
@@ -445,7 +470,7 @@ function waterTexture(): THREE.Texture {
 function buildStallGeometry(): THREE.BufferGeometry {
   const g = new THREE.Group();
   const add = (geo: THREE.BufferGeometry, col: number, x: number, y: number, z: number, rx = 0) => {
-    const m = new THREE.Mesh(geo, toon(col));
+    const m = new THREE.Mesh(geo, pbr(col));
     m.position.set(x, y, z);
     m.rotation.x = rx;
     g.add(m);

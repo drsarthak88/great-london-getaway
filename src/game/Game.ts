@@ -1,5 +1,8 @@
 import { CONFIG } from '../config';
-import { Renderer } from '../render/Renderer';
+import { Renderer, applyShadowFlags } from '../render/Renderer';
+import { BlobShadow } from '../entities/BlobShadow';
+import { GLOBAL_UNIFORMS } from '../render/Materials';
+import { SURFACE_UNIFORMS } from '../render/Surfaces';
 import { Input, type Action } from '../input/Input';
 import { World } from './World';
 import { Player } from '../entities/Player';
@@ -27,6 +30,7 @@ import { WeatherFx } from '../entities/WeatherFx';
 import { Weather } from './Weather';
 import { Events } from './Events';
 import { Particles } from '../render/Particles';
+import { AmbientParticles } from '../render/AmbientParticles';
 import { ZONES } from '../data/zones';
 import { POSTCARDS } from '../data/facts';
 import { ZONE_LENGTH, zoneBlend, zoneEntered, zoneIndexAt } from './Zones';
@@ -92,6 +96,12 @@ export class Game {
   readonly weatherFx: WeatherFx;
   readonly events = new Events();
   readonly particles: Particles;
+  /** Dust, pollen and fog specks floating in the air (GPU-animated). */
+  readonly motes: AmbientParticles;
+  private readonly moteDust = new THREE.Color(1.7, 1.4, 0.9);
+  private readonly moteFluff = new THREE.Color(1.5, 1.5, 1.3);
+  private readonly moteFog = new THREE.Color(1.0, 0.95, 1.15);
+  private readonly moteColor = new THREE.Color();
   /** Smoothed CPU cost per frame (ms): game logic and render submission. */
   readonly perf = { updateMs: 0, renderMs: 0 };
   readonly profile: Profile;
@@ -136,6 +146,7 @@ export class Game {
   private prevDistance = -1;
   private readonly blend = { a: 0, b: 0, t: 0 };
   private readonly cTop = new THREE.Color();
+  private sunBase = 1;
   private readonly cBottom = new THREE.Color();
   private readonly cFog = new THREE.Color();
   private readonly cTmp = new THREE.Color();
@@ -175,6 +186,9 @@ export class Game {
     };
     this.weatherFx = new WeatherFx(this.renderer.scene);
     this.particles = new Particles(this.renderer.scene);
+    this.motes = new AmbientParticles(this.renderer.scene);
+    this.motes.setPixelRatio(this.renderer.ratio);
+    this.renderer.onResize(() => this.motes.setPixelRatio(this.renderer.ratio));
     this.events.on(this.onEffectEvent);
     this.track.weather = this.weather;
     this.cameraRig = new CameraRig(this.renderer.camera);
@@ -183,6 +197,13 @@ export class Game {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pause();
     });
+
+    // Real-time shadows: everything solid casts and receives; the blob shadows under the
+    // characters stay as a faint contact shade.
+    applyShadowFlags(this.renderer.scene);
+    this.sunBase = this.renderer.sun.intensity;
+    BlobShadow.strength = this.renderer.shadows ? 0.55 : 1;
+    this.renderer.onShadowsChanged((on) => (BlobShadow.strength = on ? 0.55 : 1));
 
     this.reset();
     this.renderer.renderer.setAnimationLoop(this.frame);
@@ -434,7 +455,8 @@ export class Game {
     if (running) this.hud.setChase(this.detective.chase.gap, this.detective.chase.stumbleTimer > 0);
     this.sky.update(dt, this.renderer.camera);
     const t1 = performance.now();
-    if (!this.noRender) this.renderer.render();
+    GLOBAL_UNIFORMS.uTime.value += animDt;
+    if (!this.noRender) this.renderer.render(animDt);
     const t2 = performance.now();
     this.perf.updateMs += (t1 - t0 - this.perf.updateMs) * 0.05;
     this.perf.renderMs += (t2 - t1 - this.perf.renderMs) * 0.05;
@@ -772,12 +794,22 @@ export class Game {
       this.cFog.lerp(this.cTmp.setHex(0xdfeaf5), rain * 0.4);
     }
     this.sky.setColors(this.cTop, this.cBottom);
+    this.sky.setSun(1 - Math.max(fog, rain * 0.8));
+    // Motes: park fluff, sunlit dust, or thick fog specks.
+    const park = (A.trees ? 1 - t : 0) + (B.trees ? t : 0);
+    this.moteColor.copy(this.moteDust).lerp(this.moteFluff, park).lerp(this.moteFog, fog);
+    const calm = this.profile.settings.reducedMotion ? 0.3 : 1;
+    this.motes.set(this.moteColor, (0.4 + 0.35 * park + 0.5 * fog) * calm * (1 - rain * 0.7), 1 + 0.4 * park + 0.6 * fog);
+    // Fog and rain: the sun dims, the street gets wet, the lamps' light pools show.
+    SURFACE_UNIFORMS.uWet.value = Math.max(rain, fog * 0.35);
+    SURFACE_UNIFORMS.uLampGlow.value = fog * 1.4;
+    this.renderer.sun.intensity = this.sunBase * (1 - 0.45 * Math.max(fog, rain));
     const f = this.renderer.scene.fog as THREE.Fog;
     f.color.copy(this.cFog);
     (this.renderer.scene.background as THREE.Color).copy(this.cBottom);
     f.near = CONFIG.render.fogNear + (W.fogNear - CONFIG.render.fogNear) * fog;
     f.far = CONFIG.render.fogFar + (W.fogFar - CONFIG.render.fogFar) * fog;
-    this.world.lanternMat.emissiveIntensity = 0.7 + fog * 1.8;
+    this.world.lanternMat.emissiveIntensity = 1.6 + fog * 2.5;
 
     // A rainbow for a while after a shower has passed.
     const since = d - this.weather.lastDrizzleEnd;

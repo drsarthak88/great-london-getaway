@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { CONFIG } from '../config';
-import { toon, toonMap } from '../render/ToonMaterials';
+import { pbr, pbrMap, GLOSS_PAINT, GLASS, CHROME } from '../render/Materials';
 import { signTexture } from '../render/Textures';
 import { mergeStatic } from '../render/Merge';
 import { outlineTree } from '../render/Outline';
@@ -32,11 +32,11 @@ function box(w: number, h: number, d: number, mat: THREE.Material, x: number, y:
 export function buildBus(route = '42', destination = 'TEAPOT LANE'): THREE.Group {
   const { width: W, height: H, length: L } = BUS_SIZE;
   const g = new THREE.Group();
-  const red = toon(C.red);
-  const glass = toon(C.glass);
-  const cream = toon(C.cream);
-  const black = toon(C.black);
-  const grey = toon(C.grey);
+  const red = pbr(C.red, GLOSS_PAINT);
+  const glass = pbr(C.glass, GLASS);
+  const cream = pbr(C.cream);
+  const black = pbr(C.black);
+  const grey = pbr(C.grey, CHROME);
   const front = L / 2;
 
   // Body with a softly rounded roof, and a dark skirt underneath.
@@ -61,8 +61,8 @@ export function buildBus(route = '42', destination = 'TEAPOT LANE'): THREE.Group
   g.add(box(W / 2 - 0.2, 0.74, 0.08, glass, W / 4 - 0.02, upperY, front));
   g.add(box(1.0, 0.36, 0.06, grey, 0, 0.78, front));
   g.add(box(W + 0.02, 0.22, 0.24, black, 0, 0.4, front - 0.02, 0.06));
-  g.add(box(0.6, 0.14, 0.04, toon(C.plate), 0, 0.42, front + 0.11));
-  const lampMat = toon(C.light, { emissive: 0xffd27a, emissiveIntensity: 0.6 });
+  g.add(box(0.6, 0.14, 0.04, pbr(C.plate), 0, 0.42, front + 0.11));
+  const lampMat = pbr(C.light, { emissive: 0xffd27a, emissiveIntensity: 2.2 });
   for (const side of [-1, 1]) {
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), lampMat);
     lamp.scale.set(1, 1, 0.45);
@@ -72,7 +72,7 @@ export function buildBus(route = '42', destination = 'TEAPOT LANE'): THREE.Group
     g.add(box(0.06, 0.28, 0.16, black, side * (W / 2 + 0.16), 2.05, front - 0.35));
   }
   // Rear lamps.
-  for (const side of [-1, 1]) g.add(box(0.18, 0.3, 0.05, toon(0xc0392b, { emissive: 0x801010, emissiveIntensity: 0.4 }), side * 0.85, 0.85, -L / 2));
+  for (const side of [-1, 1]) g.add(box(0.18, 0.3, 0.05, pbr(0xc0392b, { emissive: 0xff2020, emissiveIntensity: 1.4 }), side * 0.85, 0.85, -L / 2));
 
   // Wheels: tyre plus hub cap, front and rear axles.
   const tyreGeo = new THREE.CylinderGeometry(0.52, 0.52, 0.34, 18).rotateZ(Math.PI / 2);
@@ -91,7 +91,7 @@ export function buildBus(route = '42', destination = 'TEAPOT LANE'): THREE.Group
   mergeStatic(g);
 
   // Destination blind stays its own (textured) mesh.
-  const blind = box(W - 0.55, 0.34, 0.06, toonMap(signTexture([`${route}  ${destination}`], 0x15151a, 0xffd23a, 512, 64), { emissive: 0x332200, emissiveIntensity: 0.3 }), 0, 2.48, front + 0.02);
+  const blind = box(W - 0.55, 0.34, 0.06, pbrMap(signTexture([`${route}  ${destination}`], 0x15151a, 0xffd23a, 512, 64), { emissive: 0xffffff, emissiveIntensity: 1.1 }), 0, 2.48, front + 0.02);
   blind.userData.noOutline = true;
   g.add(blind);
 

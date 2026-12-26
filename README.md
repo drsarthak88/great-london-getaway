@@ -92,12 +92,46 @@ All sound is made live with the Web Audio API, so there are no audio files to do
 Sound starts after the first tap or key press (browsers require this). Music and
 sound-effect volumes are in Settings.
 
+## Graphics
+The city is drawn with a small physically based pipeline built on three.js, with no
+image downloads: every texture is generated in code at start-up.
+- **Procedural city:** terraces, roofs, chimneys, trees, lamps and stalls are placed by
+  seeded code. Facade bricks, plaster ageing, asphalt, paving slabs and river ripples
+  come from procedural noise and normal maps.
+- **PBR materials:** roughness and metalness on everything. Gold coins, chrome, glass,
+  glossy bus paint and wet paving reflect a procedural sky environment map.
+- **Instancing:** street furniture is instanced across all street chunks.
+- **Shadow mapping:** a soft sun shadow. The player stays near the origin while the
+  world scrolls, so the shadow camera never moves and shadows don't shimmer.
+- **Sky shader:** gradient sky with sun disc, halo and glare. Skyline silhouettes are
+  painted with the sky's own colours so they sit back in the haze.
+- **Atmosphere:** distance fog plus a low aerial haze with sunlight scattering in it.
+- **Emissive lighting:** lanterns, headlights, signs and Piccadilly's adverts glow. In
+  fog, pools of lamplight appear on the street.
+- **Particles:** pooled instanced bursts (glowing sparkles, confetti, dust) and
+  GPU-animated motes drifting in the air.
+- **Post-processing:** HDR rendering, bloom, filmic tone mapping (so highlights don't
+  burn out), colour grading and a soft vignette in a single pass.
+- **Characters:** a Fresnel rim light outlines Jack and the Inspector against the street.
+
+### Quality levels
+Settings → Graphics: **Auto** (default), High, Medium, Low.
+| Level  | Materials | Shadows | Bloom / grading | Notes |
+|--------|-----------|---------|-----------------|-------|
+| High   | PBR + surface detail | 2048 soft | yes, with MSAA | desktops and laptops |
+| Medium | PBR + surface detail | 1024 soft | yes (smaller bloom buffer) | modern phones and tablets |
+| Low    | simple lit | blob shadows | cheap CSS grade | old or slow devices |
+
+Auto picks a level from the device. If frames still drop during a run, the game steps
+down by itself: first resolution, then bloom, then shadows.
+
 ## Performance
 - **Characters:** each one is a single skinned mesh (a few draw calls instead of dozens).
 - **Street:** furniture is instanced once across all chunks, and static props and
   landmarks are merged into vertex-coloured meshes.
 - **Sky:** the clouds are merged into one mesh.
-- **Draw calls:** a busy scene draws about 85–150 times per frame.
+- **Draw calls:** a busy scene draws about 85–230 times per frame (counting the shadow
+  and post-processing passes).
 - **Adaptive resolution:** if a device can't keep up, the render resolution steps down
   automatically (and back up when there's headroom). High-DPI phones skip costly MSAA.
 - **No per-frame garbage:** pooled obstacles, coins and particles mean no
@@ -154,6 +188,7 @@ Add `?gallery` to the URL to review the procedural models side by side, e.g.
 - `?god`: Jack can't be caught (for automated playtests and screenshots)
 - `?turbo=N`: run N simulation steps per frame (fast automated playthroughs)
 - `?norender`: skip drawing (logic-only playthroughs)
+- `?quality=high|medium|low`: force a graphics level for this visit
 
 ## Deploy to GitHub Pages
 The workflow in `.github/workflows/deploy.yml` tests, builds and deploys every push
@@ -187,8 +222,9 @@ src/
                        Bus, Cab, Teapot, street props (phone box, post box,
                        roadworks, Mind the Gap gantry, Royal Guard, pigeons...)
   debug/               model gallery (open the game with ?gallery)
-  render/              renderer, toon materials, outlines, canvas textures,
-                       static mesh merging
+  render/              renderer, quality tiers, PBR materials, procedural maps and
+                       surfaces, sky environment, atmosphere, post-processing
+                       (bloom + grade), particles, outlines, mesh merging
   powerups/            PowerUps timers (pure), magnet pull, effects and pickups
   profile/             versioned save data, shop rules, multiplier
   services/            storage, leaderboard and sharing (swappable backends)
@@ -199,3 +235,13 @@ tests/                 Vitest unit tests for pure logic
 
 ## Credits
 See [CREDITS.md](CREDITS.md).
+
+## Licence
+Copyright © 2026 Dr Sarthak Chakravarty. **All rights reserved.** The code and assets
+are public to view and the game is free to play, but they may not be copied, reused or
+redistributed without permission. See [LICENSE](LICENSE).
+
+## Security and privacy
+To report a security or privacy problem, please use private vulnerability reporting
+as described in [SECURITY.md](SECURITY.md). The game collects no personal data:
+progress is saved only on the player's own device.

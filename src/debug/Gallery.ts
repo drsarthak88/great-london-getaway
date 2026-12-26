@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Renderer } from '../render/Renderer';
-import { toon } from '../render/ToonMaterials';
+import { pbr } from '../render/Materials';
 import { applyPose, type BipedRig } from '../models/Biped';
 import { buildCat, CAT_HIP_HEIGHT } from '../models/Cat';
 import { buildDetective, DETECTIVE_HIP_HEIGHT } from '../models/Detective';
@@ -23,7 +23,7 @@ export function startGallery(canvas: HTMLCanvasElement, uiRoot: HTMLElement): vo
 
   const r = new Renderer(canvas);
   const scene = r.scene;
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 48).rotateX(-Math.PI / 2), toon(0xcfc6b4));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 48).rotateX(-Math.PI / 2), pbr(0xcfc6b4));
   scene.add(ground);
 
   if (params.get('set') === 'props') {
